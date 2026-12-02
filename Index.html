@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chat">
+<title>Chat</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--tx:#f8fafc;--mut:#94a3b8;--pri:#6366f1;--line:#334155;--bad:#f43f5e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mut:#64748b;--line:#cbd5e1}}
+:root[data-theme="dark"]{--bg:#0f172a;--card:#1e293b;--tx:#f8fafc;--mut:#94a3b8;--line:#334155}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,'Segoe UI',Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:flex-start}
+.v{width:100%;max-width:440px;padding:1.5rem 1.2rem;box-sizing:border-box}
+.card{background:var(--card);border-radius:1.2rem;padding:1.4rem;margin-bottom:1rem}
+h1{font-size:1.7rem;margin:.5rem 0 1rem;text-align:center}h2{font-size:1.1rem;margin:0 0 .8rem}
+input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:border-box;padding:.8rem;margin:.35rem 0;border-radius:.7rem;border:1px solid var(--line);background:var(--bg);color:var(--tx);font-size:1rem}
+.btn{display:block;width:100%;background:var(--pri);color:#fff;border:0;border-radius:.8rem;padding:.9rem;font-size:1rem;font-weight:700;margin:.5rem 0;cursor:pointer}
+.btn.sec{background:transparent;color:var(--mut);border:1px solid var(--line)}
+.err{color:var(--bad);min-height:1.2em;font-size:.9rem}.mut{color:var(--mut);font-size:.85rem}
+.av{width:56px;height:56px;border-radius:50%;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.4rem;overflow:hidden;flex:none}
+.av img{width:100%;height:100%;object-fit:cover}.av.big{width:96px;height:96px;font-size:2.2rem;margin:0 auto}
+.row{display:flex;align-items:center;gap:.8rem;padding:.55rem 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.code{font-size:2.2rem;font-weight:800;letter-spacing:.2em;text-align:center;color:#38bdf8;margin:.3rem 0}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}.center{text-align:center}.msgs{height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:.4rem;padding:.2rem}.b{max-width:78%;padding:.55rem .8rem;border-radius:1rem;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}.b.me{align-self:flex-end;background:var(--pri);color:#fff;border-bottom-right-radius:.3rem}.b.th{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:.3rem}.sendbar{display:flex;gap:.5rem;margin-top:.7rem}.sendbar input{flex:1;margin:0}.sendbar .btn{width:auto;margin:0;padding:.8rem 1.1rem}.chead{display:flex;align-items:center;gap:.7rem;margin-bottom:.8rem}.chead b{font-size:1.1rem}.row.tap{cursor:pointer}label.pick{display:block;text-align:center;cursor:pointer;margin:.6rem 0}
+</style>
+</head>
+<body>
+<div class="v" id="v-menu" hidden>
+  <h1>💬 Chat</h1>
+  <div class="card">
+    <p class="center mut">¿Eres nuevo por aquí?</p>
+    <button class="btn" id="go-reg">Soy nuevo: registrarme</button>
+    <button class="btn sec" id="go-login">Ya tengo cuenta: entrar</button>
+    <div class="err center" id="merr"></div>
+  </div>
+</div>
+
+<div class="v" id="v-reg" hidden>
+  <h1>Crear cuenta</h1>
+  <div class="card">
+    <label class="pick"><div id="prev"><div class="av big">📷</div></div>
+      <span class="mut">Toca para elegir foto de tu fototeca</span>
+      <input type="file" id="pic" accept="image/*" class="vh"></label>
+    <input type="text" id="rn" placeholder="Tu nombre" maxlength="24" autocomplete="off">
+    <input type="password" id="rp" placeholder="Contraseña (mín. 4)" autocomplete="new-password">
+    <div class="err" id="rerr"></div>
+    <button class="btn" id="reg">Registrarme</button>
+    <button class="btn sec" data-back>Volver</button>
+    <p class="mut center">Es un prototipo: no uses una contraseña que uses en otros sitios.</p>
+  </div>
+</div>
+
+<div class="v" id="v-login" hidden>
+  <h1>Entrar</h1>
+  <div class="card">
+    <input type="tel" id="lc" placeholder="Tu número de 6 cifras" maxlength="6" inputmode="numeric" autocomplete="off">
+    <input type="password" id="lp" placeholder="Contraseña" autocomplete="current-password">
+    <div class="err" id="lerr"></div>
+    <button class="btn" id="login">Entrar</button>
+    <button class="btn sec" data-back>Volver</button>
+  </div>
+</div>
+
+<div class="v" id="v-home" hidden>
+  <div class="card center">
+    <div id="me-av"></div>
+    <h2 id="me-name" style="margin-top:.7rem"></h2>
+    <div class="mut">Tu número para que te añadan:</div>
+    <div class="code" id="me-code" style="user-select:all;-webkit-user-select:all"></div>
+    <button class="btn sec" id="copy" style="width:auto;display:inline-block;padding:.6rem 1.2rem">Copiar número</button>
+  </div>
+  <div class="card">
+    <h2>Añadir amigo</h2>
+    <input type="tel" id="fc" placeholder="Su número de 6 cifras" maxlength="6" inputmode="numeric" autocomplete="off">
+    <div class="err" id="ferr"></div>
+    <button class="btn" id="add">Añadir</button>
+  </div>
+  <div class="card"><h2>Mis amigos</h2><div id="friends"><p class="mut">Aún no tienes amigos añadidos.</p></div></div>
+  <button class="btn sec" id="logout">Cerrar sesión</button>
+</div>
+
+<div class="v" id="v-chat" hidden>
+  <div class="card">
+    <div class="chead"><button class="btn sec" id="ch-back" style="width:auto;margin:0;padding:.5rem .9rem">←</button><div id="ch-head" class="chead" style="margin:0"></div></div>
+    <div class="msgs" id="msgs"></div>
+    <div class="sendbar"><input type="text" id="mt" placeholder="Escribe un mensaje" maxlength="500" autocomplete="off"><button class="btn" id="send">Enviar</button></div>
+    <div class="err" id="cerr"></div>
+  </div>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,getDoc,setDoc,onSnapshot,collection,query,orderBy,limit,addDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const fs=getFirestore(initializeApp({
+  apiKey: "AIzaSyDpdr5LAmfm6KkG-O85-pgTDtWgOuxmUgA",
+  authDomain: "chat-amigos-e82c5.firebaseapp.com",
+  projectId: "chat-amigos-e82c5",
+  storageBucket: "chat-amigos-e82c5.firebasestorage.app",
+  messagingSenderId: "1009571741089",
+  appId: "1:1009571741089:web:50e831811e9d97fa27dfe0"
+}));
+const snap=s=>({exists:s.exists(),data:()=>s.data()});
+const db={
+  doc:p=>({
+    get:async()=>snap(await getDoc(doc(fs,p))),
+    set:d=>setDoc(doc(fs,p),d),
+    onSnapshot:(n,e)=>onSnapshot(doc(fs,p),x=>n(snap(x)),e)
+  }),
+  watchMsgs:(pid,n,e)=>onSnapshot(query(collection(fs,'chats/'+pid+'/msgs'),orderBy('ts','desc'),limit(100)),n,e),
+  addMsg:(pid,m)=>addDoc(collection(fs,'chats/'+pid+'/msgs'),m)
+};
+let me=null,photo=null,unsub=null,chatUnsub=null,peer=null;
+const $=s=>document.querySelector(s);
+const show=id=>document.querySelectorAll('.v').forEach(v=>v.hidden=v.id!==id);
+const say=(s,t)=>{$(s).textContent=t||''};
+const okPhoto=p=>typeof p==='string'&&p.startsWith('data:image/jpeg;base64,');
+async function hash(salt,pw){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pw));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function avatar(p,n,big){const d=document.createElement('div');d.className='av'+(big?' big':'');if(okPhoto(p)){const i=document.createElement('img');i.src=p;i.alt='';d.appendChild(i)}else d.textContent=(n||'?').slice(0,1).toUpperCase();return d}
+function resize(f){return new Promise((ok,ko)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const s=160,c=document.createElement('canvas');c.width=c.height=s;const m=Math.min(i.width,i.height);c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,s,s);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};i.onerror=ko;i.src=u})}
+const save=()=>{try{me?localStorage.setItem('chat_me',JSON.stringify(me)):localStorage.removeItem('chat_me')}catch(e){}};
+
+function enter(u){
+  me=u;save();show('v-home');
+  $('#me-av').replaceChildren(avatar(u.photo,u.name,true));
+  $('#me-name').textContent=u.name;$('#me-code').textContent=u.code;
+  if(unsub)unsub();
+  if(db)unsub=db.doc('friends/'+u.code).onSnapshot(s=>renderFriends(s.exists?(s.data().list||[]):[]),()=>{});
+}
+async function renderFriends(list){
+  const box=$('#friends');
+  if(!list.length){box.innerHTML='';const p=document.createElement('p');p.className='mut';p.textContent='Aún no tienes amigos añadidos.';box.appendChild(p);return}
+  const rows=await Promise.all(list.map(async c=>{try{const s=await db.doc('profiles/'+c).get();return s.exists?{c,n:s.data().name,p:s.data().photo}:null}catch(e){return null}}));
+  box.replaceChildren(...rows.filter(Boolean).map(r=>{const d=document.createElement('div');d.className='row tap';d.onclick=()=>openChat(r.c,r.n,r.p);d.appendChild(avatar(r.p,r.n));const t=document.createElement('div');const a=document.createElement('div');a.textContent=r.n;a.style.fontWeight='700';const b=document.createElement('div');b.className='mut';b.textContent='N.º '+r.c;t.append(a,b);d.appendChild(t);return d}));
+}
+
+$('#go-reg').onclick=()=>show('v-reg');
+$('#go-login').onclick=()=>show('v-login');
+document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('v-menu'));
+$('#pic').onchange=async e=>{const f=e.target.files[0];if(!
