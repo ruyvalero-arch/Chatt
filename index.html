@@ -140,4 +140,91 @@ async function renderFriends(list){
 $('#go-reg').onclick=()=>show('v-reg');
 $('#go-login').onclick=()=>show('v-login');
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('v-menu'));
-$('#pic').onchange=async e=>{const f=e.target.files[0];if(!
+$('#pic').onchange=async e=>{const f=e.target.files[0];if(!f)return;say('#rerr','Cargando foto...');try{photo=await resize(f);$('#prev').replaceChildren(avatar(photo,'',true));say('#rerr','')}catch(x){photo=null;say('#rerr','No pude leer esa foto. Prueba con otra.')}e.target.value=''};
+
+$('#reg').onclick=async()=>{
+  const name=$('#rn').value.trim(),pw=$('#rp').value;
+  if(!name)return say('#rerr','Escribe tu nombre.');
+  if(pw.length<4)return say('#rerr','La contraseña necesita al menos 4 caracteres.');
+  if(!photo)return say('#rerr','Elige una foto de perfil.');
+  if(!db)return say('#rerr','No hay conexión con la base de datos.');
+  try{
+    let code=null;
+    for(let t=0;t<10&&!code;t++){const c=String(Math.floor(100000+Math.random()*900000));if(!(await db.doc('profiles/'+c).get()).exists)code=c}
+    if(!code)return say('#rerr','Inténtalo otra vez.');
+    const salt=[...crypto.getRandomValues(new Uint32Array(2))].join('-');
+    await db.doc('profiles/'+code).set({name,photo,salt,hash:await hash(salt,pw)});
+    enter({code,name,photo});
+  }catch(e){say('#rerr','No se pudo registrar. Prueba de nuevo.')}
+};
+
+$('#login').onclick=async()=>{
+  const c=$('#lc').value.trim(),pw=$('#lp').value;
+  if(!/^\d{6}$/.test(c))return say('#lerr','Tu número tiene 6 cifras.');
+  if(!db)return say('#lerr','No hay conexión con la base de datos.');
+  try{
+    const s=await db.doc('profiles/'+c).get();
+    if(!s.exists)return say('#lerr','Ese número no existe.');
+    const d=s.data();
+    if(await hash(d.salt,pw)!==d.hash)return say('#lerr','Contraseña incorrecta.');
+    enter({code:c,name:d.name,photo:d.photo});
+  }catch(e){say('#lerr','No se pudo entrar. Prueba de nuevo.')}
+};
+
+$('#add').onclick=async()=>{
+  const c=$('#fc').value.trim();
+  if(!/^\d{6}$/.test(c))return say('#ferr','Escribe un número de 6 cifras.');
+  if(c===me.code)return say('#ferr','Ese es tu propio número.');
+  try{
+    if(!(await db.doc('profiles/'+c).get()).exists)return say('#ferr','No existe nadie con ese número.');
+    const link=async(a,b)=>{const s=await db.doc('friends/'+a).get();const l=s.exists?(s.data().list||[]):[];if(!l.includes(b))await db.doc('friends/'+a).set({list:[...l,b]})};
+    await link(me.code,c);await link(c,me.code);
+    $('#fc').value='';say('#ferr','');
+  }catch(e){say('#ferr','No se pudo añadir. Prueba de nuevo.')}
+};
+
+$('#logout').onclick=()=>{if(unsub)unsub();unsub=null;if(chatUnsub)chatUnsub();chatUnsub=null;me=null;save();show('v-menu')};
+
+function openChat(c,n,p){
+  peer={c,n,p};
+  const pid=[me.code,c].sort().join('_');
+  show('v-chat');say('#cerr','');
+  const nm=document.createElement('b');nm.textContent=n;
+  $('#ch-head').replaceChildren(avatar(p,n),nm);
+  $('#msgs').replaceChildren();
+  if(chatUnsub)chatUnsub();
+  chatUnsub=db.watchMsgs(pid,s=>{
+    const box=$('#msgs');
+    const list=s.docs.map(d=>d.data()).reverse();
+    box.replaceChildren(...list.map(m=>{const b=document.createElement('div');b.className='b '+(m.from===me.code?'me':'th');b.textContent=m.text;return b}));
+    box.scrollTop=box.scrollHeight;
+  },()=>say('#cerr','No se pueden cargar los mensajes.'));
+}
+async function sendMsg(){
+  const i=$('#mt'),t=i.value.trim();
+  if(!t||!peer)return;
+  const pid=[me.code,peer.c].sort().join('_');
+  i.value='';
+  try{await db.addMsg(pid,{from:me.code,text:t.slice(0,500),ts:Date.now()});say('#cerr','')}
+  catch(e){i.value=t;say('#cerr','No se pudo enviar. Comprueba tu conexión.')}
+}
+$('#send').onclick=sendMsg;
+$('#copy').onclick=async()=>{
+  const t=me.code,b=$('#copy');
+  let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
+  if(!ok){try{const r=document.createRange();r.selectNodeContents($('#me-code'));const s=getSelection();s.removeAllRanges();s.addRange(r);ok=document.execCommand('copy')}catch(e){}}
+  b.textContent=ok?'¡Copiado!':'Mantén pulsado el número para copiarlo';
+  setTimeout(()=>{b.textContent='Copiar número'},2000);
+};
+$('#mt').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sendMsg()}};
+$('#ch-back').onclick=()=>{if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;show('v-home')};
+
+show('v-menu');
+(async()=>{
+  let s=null;try{s=JSON.parse(localStorage.getItem('chat_me'))}catch(e){}
+  if(db&&s&&/^\d{6}$/.test(s.code))enter(s);
+})();
+</script>
+</body>
+</html>
