@@ -29,6 +29,7 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}.center{text-align:center}.msgs{height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:.4rem;padding:.2rem}.b{max-width:78%;padding:.55rem .8rem;border-radius:1rem;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}.b.me{align-self:flex-end;background:var(--pri);color:#fff;border-bottom-right-radius:.3rem}.b.th{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:.3rem}.sendbar{display:flex;gap:.5rem;margin-top:.7rem}.sendbar input{flex:1;margin:0}.sendbar .btn{width:auto;margin:0;padding:.8rem 1.1rem}.chead{display:flex;align-items:center;gap:.7rem;margin-bottom:.8rem}.chead b{font-size:1.1rem}.row.tap{cursor:pointer}.bd{margin-left:auto;background:#7dd3fc;color:#0c4a6e;border-radius:999px;min-width:1.7rem;height:1.7rem;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.9rem;padding:0 .45rem;box-sizing:border-box;flex:none}.bd[hidden],#toast[hidden]{display:none}#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + .6rem);left:50%;transform:translateX(-50%);width:calc(100% - 2rem);max-width:420px;background:var(--card);border:1px solid #7dd3fc;border-radius:1rem;padding:.7rem .9rem;z-index:9;cursor:pointer;box-sizing:border-box}#toast b{display:block}label.pick{display:block;text-align:center;cursor:pointer;margin:.6rem 0}
 .fn{font-size:.75rem;font-weight:700;opacity:.8;margin-bottom:.15rem}.pen{background:none;border:0;font-size:1.1rem;cursor:pointer;padding:.2rem .4rem;color:var(--tx)}.ed{display:flex;gap:.4rem;align-items:center;flex:1;min-width:0}.ed input{margin:0;flex:1;min-width:0}.ed .btn{width:auto;margin:0;padding:.55rem .85rem}.chk{width:1.3rem;height:1.3rem;margin:0;flex:none}
 .sq{background:none;border:1px solid var(--line);border-radius:.5rem;padding:.3rem .5rem;font-size:1.05rem;cursor:pointer;color:var(--tx)}.sq.on{background:rgba(125,211,252,.25);border-color:#7dd3fc}#ch-head{flex:1;min-width:0}.chead b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chead .av{width:40px;height:40px;font-size:1.1rem}
+textarea#board-in{width:100%;box-sizing:border-box;min-height:6rem;padding:.8rem;margin:.35rem 0;border-radius:.7rem;border:1px solid var(--line);background:var(--bg);color:var(--tx);font-size:1rem;font-family:inherit;resize:vertical}#board-txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:1rem;color:var(--tx)}
 .pic{display:block;max-width:100%;max-height:260px;min-width:120px;min-height:80px;border-radius:.6rem;cursor:pointer;background:rgba(127,127,127,.25)}.b .pic+span{display:block;margin-top:.3rem}#lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10;display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box}#lb[hidden]{display:none}#lb img{max-width:100%;max-height:100%;border-radius:.5rem}
 </style>
 </head>
@@ -80,6 +81,9 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
     <button class="btn sec" id="copy" style="width:auto;display:inline-block;padding:.6rem 1.2rem">Copiar número</button>
     <button class="btn sec" id="notif" hidden style="width:auto;display:inline-block;padding:.6rem 1.2rem">🔔 Activar notificaciones</button>
   </div>
+  <div class="card"><h2>📢 Tablón</h2><div id="board-txt" class="mut">Todavía no hay nada en el tablón.</div>
+    <div id="board-ed" hidden><textarea id="board-in" maxlength="1000" placeholder="Escribe aquí para todos…"></textarea><button class="btn" id="board-save">Publicar</button></div>
+    <button class="btn sec" id="board-claim" hidden>👑 Soy el creador: reclamar el tablón</button><div class="err" id="board-err"></div></div>
   <div class="card">
     <h2>Añadir amigo</h2>
     <input type="tel" id="fc" placeholder="Su número de 6 cifras" maxlength="6" inputmode="numeric" autocomplete="off">
@@ -120,7 +124,7 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getFirestore,doc,getDoc,setDoc,onSnapshot,collection,query,orderBy,limit,addDoc,updateDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const VER=10;
+const VER=11;
 (async()=>{try{const r=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const VER=(\d+);/);const v=m?+m[1]:0;if(v>VER&&sessionStorage.getItem('upd')!==String(v)){sessionStorage.setItem('upd',String(v));location.replace(location.pathname+'?v='+v+'-'+Date.now())}}catch(e){}})();
 const fs=getFirestore(initializeApp({
   apiKey: "AIzaSyDpdr5LAmfm6KkG-O85-pgTDtWgOuxmUgA",
@@ -141,7 +145,7 @@ const db={
   addMsg:(pid,m)=>addDoc(collection(fs,'chats/'+pid+'/msgs'),m),
   update:(p,d)=>updateDoc(doc(fs,p),d)
 };
-let me=null,photo=null,unsub=null,chatUnsub=null,peer=null,msgSubs=[],unread={},names={},grpSubs=[],groups={},friendCodes=[],ugUnsub=null,gphoto=null,prefs={pins:[],arch:[]},prefUnsub=null;
+let me=null,photo=null,unsub=null,chatUnsub=null,peer=null,msgSubs=[],unread={},names={},grpSubs=[],groups={},friendCodes=[],ugUnsub=null,gphoto=null,prefs={pins:[],arch:[]},prefUnsub=null,board={text:'',owner:''},boardUnsub=null;
 const $=s=>document.querySelector(s);
 const show=id=>document.querySelectorAll('.v').forEach(v=>v.hidden=v.id!==id);
 const say=(s,t)=>{$(s).textContent=t||''};
@@ -163,6 +167,8 @@ function enter(u){
   if(db)unsub=db.doc('friends/'+u.code).onSnapshot(s=>renderFriends(s.exists?(s.data().list||[]):[]),()=>{});
   if(ugUnsub)ugUnsub();
   if(db)ugUnsub=db.doc('usergroups/'+u.code).onSnapshot(s=>watchGroups(s.exists?(s.data().list||[]):[]),()=>{});
+  if(boardUnsub)boardUnsub();
+  if(db)boardUnsub=db.doc('board/main').onSnapshot(s=>{const d=s.exists?s.data():{};board={text:d.text||'',owner:d.owner||''};drawBoard()},()=>{});
   if(prefUnsub)prefUnsub();
   if(db)prefUnsub=db.doc('prefs/'+u.code).onSnapshot(s=>{const d=s.exists?s.data():{};prefs={pins:d.pins||[],arch:d.arch||[]};drawLists();if(peer)drawHead()},()=>{});
 }
@@ -220,7 +226,7 @@ $('#add').onclick=async()=>{
   }catch(e){say('#ferr','No se pudo añadir. Prueba de nuevo.')}
 };
 
-$('#logout').onclick=()=>{if(unsub)unsub();unsub=null;if(chatUnsub)chatUnsub();chatUnsub=null;msgSubs.forEach(u=>u());msgSubs=[];grpSubs.forEach(u=>u());grpSubs=[];if(ugUnsub)ugUnsub();ugUnsub=null;groups={};unread={};prefs={pins:[],arch:[]};if(prefUnsub)prefUnsub();prefUnsub=null;document.title='Chat';me=null;save();show('v-menu')};
+$('#logout').onclick=()=>{if(unsub)unsub();unsub=null;if(chatUnsub)chatUnsub();chatUnsub=null;msgSubs.forEach(u=>u());msgSubs=[];grpSubs.forEach(u=>u());grpSubs=[];if(ugUnsub)ugUnsub();ugUnsub=null;groups={};unread={};prefs={pins:[],arch:[]};if(prefUnsub)prefUnsub();prefUnsub=null;if(boardUnsub)boardUnsub();boardUnsub=null;board={text:'',owner:''};document.title='Chat';me=null;save();show('v-menu')};
 
 const pidOf=c=>[me.code,c].sort().join('_');
 const lrKey=pid=>'lr_'+me.code+'_'+pid;
@@ -296,6 +302,27 @@ function watchGroups(gids){
   drawGroups();
 }
 function drawGroups(){drawLists()}
+function drawBoard(){
+  if(!me)return;
+  const own=board.owner===me.code;
+  $('#board-txt').textContent=board.text||'Todavía no hay nada en el tablón.';
+  $('#board-txt').className=board.text?'':'mut';
+  $('#board-ed').hidden=!own;
+  $('#board-claim').hidden=!!board.owner;
+  if(own&&document.activeElement!==$('#board-in'))$('#board-in').value=board.text;
+}
+$('#board-save').onclick=async()=>{
+  if(board.owner!==me.code)return;
+  try{await db.doc('board/main').set({text:$('#board-in').value.slice(0,1000),owner:me.code,ts:Date.now()});say('#board-err','')}
+  catch(e){say('#board-err','No se pudo publicar. Prueba de nuevo.')}
+};
+$('#board-claim').onclick=async()=>{
+  try{
+    const s=await db.doc('board/main').get();
+    if(s.exists&&s.data().owner)return;
+    await db.doc('board/main').set({text:'',owner:me.code,ts:Date.now()});say('#board-err','')
+  }catch(e){say('#board-err','No se pudo reclamar. Prueba de nuevo.')}
+};
 function rowFor(key){
   const isG=key.startsWith('g_');
   const d=document.createElement('div');d.className='row tap';
