@@ -27,6 +27,7 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
 .row{display:flex;align-items:center;gap:.8rem;padding:.55rem 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
 .code{font-size:2.2rem;font-weight:800;letter-spacing:.2em;text-align:center;color:#38bdf8;margin:.3rem 0}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}.center{text-align:center}.msgs{height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:.4rem;padding:.2rem}.b{max-width:78%;padding:.55rem .8rem;border-radius:1rem;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}.b.me{align-self:flex-end;background:var(--pri);color:#fff;border-bottom-right-radius:.3rem}.b.th{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:.3rem}.sendbar{display:flex;gap:.5rem;margin-top:.7rem}.sendbar input{flex:1;margin:0}.sendbar .btn{width:auto;margin:0;padding:.8rem 1.1rem}.chead{display:flex;align-items:center;gap:.7rem;margin-bottom:.8rem}.chead b{font-size:1.1rem}.row.tap{cursor:pointer}.bd{margin-left:auto;background:#7dd3fc;color:#0c4a6e;border-radius:999px;min-width:1.7rem;height:1.7rem;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.9rem;padding:0 .45rem;box-sizing:border-box;flex:none}.bd[hidden],#toast[hidden]{display:none}#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + .6rem);left:50%;transform:translateX(-50%);width:calc(100% - 2rem);max-width:420px;background:var(--card);border:1px solid #7dd3fc;border-radius:1rem;padding:.7rem .9rem;z-index:9;cursor:pointer;box-sizing:border-box}#toast b{display:block}label.pick{display:block;text-align:center;cursor:pointer;margin:.6rem 0}
+.fn{font-size:.75rem;font-weight:700;opacity:.8;margin-bottom:.15rem}.pen{background:none;border:0;font-size:1.1rem;cursor:pointer;padding:.2rem .4rem;color:var(--tx)}.ed{display:flex;gap:.4rem;align-items:center;flex:1;min-width:0}.ed input{margin:0;flex:1;min-width:0}.ed .btn{width:auto;margin:0;padding:.55rem .85rem}.chk{width:1.3rem;height:1.3rem;margin:0;flex:none}
 </style>
 </head>
 <body>
@@ -70,7 +71,7 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
 <div class="v" id="v-home" hidden>
   <div class="card center">
     <div id="me-av"></div>
-    <h2 id="me-name" style="margin-top:.7rem"></h2>
+    <div style="display:flex;justify-content:center;align-items:center;gap:.3rem;margin-top:.7rem"><h2 id="me-name" style="margin:0"></h2><button class="pen" id="me-pen" aria-label="Cambiar nombre">✏️</button></div>
     <div class="mut">Tu número para que te añadan:</div>
     <div class="code" id="me-code" style="user-select:all;-webkit-user-select:all"></div>
     <button class="btn sec" id="copy" style="width:auto;display:inline-block;padding:.6rem 1.2rem">Copiar número</button>
@@ -82,8 +83,21 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
     <div class="err" id="ferr"></div>
     <button class="btn" id="add">Añadir</button>
   </div>
+  <div class="card"><h2>Grupos</h2><div id="groups"><p class="mut">Aún no tienes grupos.</p></div><button class="btn" id="newgrp">+ Crear grupo</button></div>
   <div class="card"><h2>Mis amigos</h2><div id="friends"><p class="mut">Aún no tienes amigos añadidos.</p></div></div>
   <button class="btn sec" id="logout">Cerrar sesión</button>
+</div>
+
+<div class="v" id="v-grp" hidden>
+  <h1>Nuevo grupo</h1>
+  <div class="card">
+    <input type="text" id="gn" placeholder="Nombre del grupo" maxlength="24" autocomplete="off">
+    <p class="mut">Elige a quién añadir:</p>
+    <div id="gpick"></div>
+    <div class="err" id="gerr"></div>
+    <button class="btn" id="gcreate">Crear grupo</button>
+    <button class="btn sec" id="gback">Volver</button>
+  </div>
 </div>
 
 <div class="v" id="v-chat" hidden>
@@ -97,7 +111,7 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,doc,getDoc,setDoc,onSnapshot,collection,query,orderBy,limit,addDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,onSnapshot,collection,query,orderBy,limit,addDoc,updateDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const fs=getFirestore(initializeApp({
   apiKey: "AIzaSyDpdr5LAmfm6KkG-O85-pgTDtWgOuxmUgA",
   authDomain: "chat-amigos-e82c5.firebaseapp.com",
@@ -114,9 +128,10 @@ const db={
     onSnapshot:(n,e)=>onSnapshot(doc(fs,p),x=>n(snap(x)),e)
   }),
   watchMsgs:(pid,n,e)=>onSnapshot(query(collection(fs,'chats/'+pid+'/msgs'),orderBy('ts','desc'),limit(100)),n,e),
-  addMsg:(pid,m)=>addDoc(collection(fs,'chats/'+pid+'/msgs'),m)
+  addMsg:(pid,m)=>addDoc(collection(fs,'chats/'+pid+'/msgs'),m),
+  update:(p,d)=>updateDoc(doc(fs,p),d)
 };
-let me=null,photo=null,unsub=null,chatUnsub=null,peer=null,msgSubs=[],unread={},names={};
+let me=null,photo=null,unsub=null,chatUnsub=null,peer=null,msgSubs=[],unread={},names={},grpSubs=[],groups={},friendCodes=[],ugUnsub=null;
 const $=s=>document.querySelector(s);
 const show=id=>document.querySelectorAll('.v').forEach(v=>v.hidden=v.id!==id);
 const say=(s,t)=>{$(s).textContent=t||''};
@@ -132,14 +147,16 @@ function enter(u){
   $('#me-name').textContent=u.name;$('#me-code').textContent=u.code;
   if(unsub)unsub();
   if(db)unsub=db.doc('friends/'+u.code).onSnapshot(s=>renderFriends(s.exists?(s.data().list||[]):[]),()=>{});
+  if(ugUnsub)ugUnsub();
+  if(db)ugUnsub=db.doc('usergroups/'+u.code).onSnapshot(s=>watchGroups(s.exists?(s.data().list||[]):[]),()=>{});
 }
 async function renderFriends(list){
   const box=$('#friends');
-  if(!list.length){box.innerHTML='';const p=document.createElement('p');p.className='mut';p.textContent='Aún no tienes amigos añadidos.';box.appendChild(p);watchAll([]);return}
+  if(!list.length){box.innerHTML='';const p=document.createElement('p');p.className='mut';p.textContent='Aún no tienes amigos añadidos.';box.appendChild(p);friendCodes=[];watchAll([]);return}
   const rows=await Promise.all(list.map(async c=>{try{const s=await db.doc('profiles/'+c).get();return s.exists?{c,n:s.data().name,p:s.data().photo}:null}catch(e){return null}}));
   const ok=rows.filter(Boolean);
-  ok.forEach(r=>{names[r.c]={n:r.n,p:r.p}});
-  box.replaceChildren(...ok.map(r=>{const d=document.createElement('div');d.className='row tap';d.onclick=()=>openChat(r.c,r.n,r.p);d.appendChild(avatar(r.p,r.n));const t=document.createElement('div');const a=document.createElement('div');a.textContent=r.n;a.style.fontWeight='700';const b=document.createElement('div');b.className='mut';b.textContent='N.º '+r.c;t.append(a,b);d.appendChild(t);const bd=document.createElement('span');bd.className='bd';bd.dataset.c=r.c;bd.hidden=true;d.appendChild(bd);return d}));
+  ok.forEach(r=>{names[r.c]={n:r.n,p:r.p}});friendCodes=ok.map(r=>r.c);
+  box.replaceChildren(...ok.map(r=>{const d=document.createElement('div');d.className='row tap';d.onclick=()=>{const x=names[r.c]||r;openChat(r.c,x.n,x.p)};d.appendChild(avatar(r.p,r.n));const t=document.createElement('div');const a=document.createElement('div');a.className='nm';a.dataset.c=r.c;a.textContent=r.n;a.style.fontWeight='700';const b=document.createElement('div');b.className='mut';b.textContent='N.º '+r.c;t.append(a,b);d.appendChild(t);const bd=document.createElement('span');bd.className='bd';bd.dataset.c=r.c;bd.hidden=true;d.appendChild(bd);return d}));
   watchAll(ok.map(r=>r.c));paintBadges();
 }
 
@@ -189,7 +206,7 @@ $('#add').onclick=async()=>{
   }catch(e){say('#ferr','No se pudo añadir. Prueba de nuevo.')}
 };
 
-$('#logout').onclick=()=>{if(unsub)unsub();unsub=null;if(chatUnsub)chatUnsub();chatUnsub=null;msgSubs.forEach(u=>u());msgSubs=[];unread={};document.title='Chat';me=null;save();show('v-menu')};
+$('#logout').onclick=()=>{if(unsub)unsub();unsub=null;if(chatUnsub)chatUnsub();chatUnsub=null;msgSubs.forEach(u=>u());msgSubs=[];grpSubs.forEach(u=>u());grpSubs=[];if(ugUnsub)ugUnsub();ugUnsub=null;groups={};unread={};document.title='Chat';me=null;save();show('v-menu')};
 
 const pidOf=c=>[me.code,c].sort().join('_');
 const lrKey=pid=>'lr_'+me.code+'_'+pid;
@@ -202,64 +219,169 @@ function paintBadges(){
   document.title=total?'('+total+') Chat':'Chat';
   try{if(navigator.setAppBadge){total?navigator.setAppBadge(total):navigator.clearAppBadge()}}catch(e){}
 }
+function openByKey(key){
+  if(key.startsWith('g_'))openGroup(key.slice(2));
+  else if(names[key])openChat(key,names[key].n,names[key].p);
+}
 let toastT=null;
-function toast(c,text){
-  const n=names[c]||{n:'Mensaje nuevo'};
+function toast(key,text){
+  const n=names[key]||{n:'Mensaje nuevo'};
   const t=$('#toast');t.replaceChildren();
   const b=document.createElement('b');b.textContent=n.n;
   const x=document.createElement('span');x.textContent=text.length>80?text.slice(0,80)+'…':text;
   t.append(b,x);t.hidden=false;
-  t.onclick=()=>{t.hidden=true;if(names[c])openChat(c,names[c].n,names[c].p)};
+  t.onclick=()=>{t.hidden=true;openByKey(key)};
   clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},5000);
 }
-function notify(c,m){
-  if(peer&&peer.c===c&&!document.hidden)return;
+function notify(key,m){
+  if(peer&&peer.key===key&&!document.hidden)return;
+  const txt=key.startsWith('g_')&&m.fn?m.fn+': '+m.text:m.text;
   if(document.hidden){
-    try{if('Notification' in window&&Notification.permission==='granted'){new Notification((names[c]||{}).n||'Mensaje nuevo',{body:m.text})}}catch(e){}
-  }else toast(c,m.text);
+    try{if('Notification' in window&&Notification.permission==='granted'){new Notification((names[key]||{}).n||'Mensaje nuevo',{body:txt})}}catch(e){}
+  }else toast(key,txt);
+}
+function watchRoom(key,pid){
+  let first=true;
+  return db.watchMsgs(pid,s=>{
+    const list=s.docs.map(d=>d.data());
+    const open=peer&&peer.key===key;
+    if(open)setLR(pid,Math.max(0,...list.map(m=>m.ts||0)));
+    const lr=getLR(pid);
+    unread[key]=open?0:list.filter(m=>m.from!==me.code&&(m.ts||0)>lr).length;
+    if(!first){s.docChanges().forEach(ch=>{if(ch.type==='added'){const m=ch.doc.data();if(m.from!==me.code)notify(key,m)}})}
+    first=false;paintBadges();
+  },()=>{});
 }
 function watchAll(codes){
   msgSubs.forEach(u=>u());msgSubs=[];
-  Object.keys(unread).forEach(k=>{if(!codes.includes(k))delete unread[k]});
+  Object.keys(unread).forEach(k=>{if(!k.startsWith('g_')&&!codes.includes(k))delete unread[k]});
   codes.forEach(c=>{
-    const pid=pidOf(c);let first=true;
-    msgSubs.push(db.watchMsgs(pid,s=>{
-      const list=s.docs.map(d=>d.data());
-      const open=peer&&peer.c===c;
-      if(open)setLR(pid,Math.max(0,...list.map(m=>m.ts||0)));
-      const lr=getLR(pid);
-      unread[c]=open?0:list.filter(m=>m.from===c&&(m.ts||0)>lr).length;
-      if(!first){s.docChanges().forEach(ch=>{if(ch.type==='added'){const m=ch.doc.data();if(m.from===c)notify(c,m)}})}
-      first=false;paintBadges();
+    msgSubs.push(watchRoom(c,pidOf(c)));
+    msgSubs.push(db.doc('profiles/'+c).onSnapshot(s=>{
+      if(!s.exists)return;
+      const d=s.data();names[c]={n:d.name,p:d.photo};
+      document.querySelectorAll('.nm').forEach(e=>{if(e.dataset.c===c)e.textContent=d.name});
+      if(peer&&peer.key===c){peer.n=d.name;drawHead()}
     },()=>{}));
   });
 }
-
-function openChat(c,n,p){
-  peer={c,n,p};
-  const pid=[me.code,c].sort().join('_');
+function watchGroups(gids){
+  grpSubs.forEach(u=>u());grpSubs=[];
+  Object.keys(groups).forEach(k=>{if(!gids.includes(k))delete groups[k]});
+  Object.keys(unread).forEach(k=>{if(k.startsWith('g_')&&!gids.includes(k.slice(2)))delete unread[k]});
+  gids.forEach(gid=>{
+    const key='g_'+gid;
+    grpSubs.push(db.doc('groups/'+gid).onSnapshot(s=>{
+      if(!s.exists)return;
+      groups[gid]=s.data();names[key]={n:s.data().name,p:null};
+      if(peer&&peer.key===key){peer.n=s.data().name;drawHead()}
+      drawGroups();
+    },()=>{}));
+    grpSubs.push(watchRoom(key,gid));
+  });
+  drawGroups();
+}
+function drawGroups(){
+  const box=$('#groups');
+  const ids=Object.keys(groups).sort((a,b)=>(groups[b].ts||0)-(groups[a].ts||0));
+  if(!ids.length){const p=document.createElement('p');p.className='mut';p.textContent='Aún no tienes grupos.';box.replaceChildren(p);return}
+  box.replaceChildren(...ids.map(gid=>{
+    const g=groups[gid];
+    const d=document.createElement('div');d.className='row tap';d.onclick=()=>openGroup(gid);
+    d.appendChild(avatar(null,g.name));
+    const t=document.createElement('div');
+    const a=document.createElement('div');a.textContent=g.name;a.style.fontWeight='700';
+    const b=document.createElement('div');b.className='mut';b.textContent=(g.members||[]).length+' miembros';
+    t.append(a,b);d.appendChild(t);
+    const bd=document.createElement('span');bd.className='bd';bd.dataset.c='g_'+gid;bd.hidden=true;d.appendChild(bd);
+    return d;
+  }));
+  paintBadges();
+}
+function editName(el,cur,save){
+  if(!el.isConnected)return;
+  const wrap=document.createElement('span');wrap.className='ed';
+  const i=document.createElement('input');i.type='text';i.value=cur;i.maxLength=24;
+  const ok=document.createElement('button');ok.className='btn';ok.textContent='✓';
+  const no=document.createElement('button');no.className='btn sec';no.textContent='✕';
+  const done=()=>{if(wrap.isConnected)wrap.replaceWith(el)};
+  ok.onclick=async()=>{const v=i.value.trim();if(!v||v===cur)return done();try{await save(v)}catch(e){}done()};
+  no.onclick=done;
+  i.onkeydown=e=>{if(e.key==='Enter')ok.onclick()};
+  wrap.append(i,ok,no);el.replaceWith(wrap);i.focus();
+}
+function drawHead(){
+  const nm=document.createElement('b');nm.textContent=peer.n;
+  const parts=[avatar(peer.p,peer.n),nm];
+  if(peer.g){
+    const pb=document.createElement('button');pb.className='pen';pb.textContent='✏️';pb.setAttribute('aria-label','Cambiar nombre del grupo');
+    pb.onclick=()=>editName(nm,peer.n,async v=>{await db.update('groups/'+peer.gid,{name:v})});
+    parts.push(pb);
+  }
+  $('#ch-head').replaceChildren(...parts);
+}
+function openChat(c,n,p){openRoom({key:c,pid:pidOf(c),n,p,g:false})}
+function openGroup(gid){const g=groups[gid];if(!g)return;openRoom({key:'g_'+gid,pid:gid,n:g.name,p:null,g:true,gid})}
+function openRoom(r){
+  peer=r;
   show('v-chat');say('#cerr','');
-  const nm=document.createElement('b');nm.textContent=n;
-  $('#ch-head').replaceChildren(avatar(p,n),nm);
+  drawHead();
   $('#msgs').replaceChildren();
   if(chatUnsub)chatUnsub();
-  chatUnsub=db.watchMsgs(pid,s=>{
+  chatUnsub=db.watchMsgs(r.pid,s=>{
     const box=$('#msgs');
     const list=s.docs.map(d=>d.data()).reverse();
-    setLR(pid,Math.max(0,...list.map(m=>m.ts||0)));unread[c]=0;paintBadges();
-    box.replaceChildren(...list.map(m=>{const b=document.createElement('div');b.className='b '+(m.from===me.code?'me':'th');b.textContent=m.text;return b}));
+    setLR(r.pid,Math.max(0,...list.map(m=>m.ts||0)));unread[r.key]=0;paintBadges();
+    box.replaceChildren(...list.map(m=>{
+      const mine=m.from===me.code;
+      const b=document.createElement('div');b.className='b '+(mine?'me':'th');
+      if(r.g&&!mine){const f=document.createElement('div');f.className='fn';f.textContent=m.fn||('N.º '+m.from);b.appendChild(f)}
+      const t=document.createElement('span');t.textContent=m.text;b.appendChild(t);
+      return b;
+    }));
     box.scrollTop=box.scrollHeight;
   },()=>say('#cerr','No se pueden cargar los mensajes.'));
 }
 async function sendMsg(){
   const i=$('#mt'),t=i.value.trim();
   if(!t||!peer)return;
-  const pid=[me.code,peer.c].sort().join('_');
   i.value='';
-  try{await db.addMsg(pid,{from:me.code,text:t.slice(0,500),ts:Date.now()});say('#cerr','')}
+  try{await db.addMsg(peer.pid,{from:me.code,fn:me.name,text:t.slice(0,500),ts:Date.now()});say('#cerr','')}
   catch(e){i.value=t;say('#cerr','No se pudo enviar. Comprueba tu conexión.')}
 }
 $('#send').onclick=sendMsg;
+$('#me-pen').onclick=()=>editName($('#me-name'),me.name,async v=>{await db.update('profiles/'+me.code,{name:v});me.name=v;save();$('#me-name').textContent=v});
+$('#newgrp').onclick=()=>{
+  $('#gn').value='';say('#gerr','');
+  const box=$('#gpick');box.replaceChildren();
+  const codes=friendCodes.filter(c=>names[c]);
+  if(!codes.length){const p=document.createElement('p');p.className='mut';p.textContent='Primero añade algún amigo para poder crear un grupo.';box.appendChild(p)}
+  codes.forEach(c=>{
+    const l=document.createElement('label');l.className='row';
+    const cb=document.createElement('input');cb.type='checkbox';cb.className='chk';cb.value=c;
+    const nm=document.createElement('div');nm.style.fontWeight='700';nm.textContent=names[c].n;
+    l.append(cb,avatar(names[c].p,names[c].n),nm);box.appendChild(l);
+  });
+  show('v-grp');
+};
+$('#gback').onclick=()=>show('v-home');
+$('#gcreate').onclick=async()=>{
+  const name=$('#gn').value.trim();
+  const sel=[...document.querySelectorAll('#gpick input:checked')].map(i=>i.value);
+  if(!name)return say('#gerr','Ponle un nombre al grupo.');
+  if(!sel.length)return say('#gerr','Elige al menos un amigo.');
+  try{
+    const gid='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    const members=[me.code,...sel];
+    await db.doc('groups/'+gid).set({name,members,owner:me.code,ts:Date.now()});
+    for(const c of members){
+      const s=await db.doc('usergroups/'+c).get();
+      const l=s.exists?(s.data().list||[]):[];
+      if(!l.includes(gid))await db.doc('usergroups/'+c).set({list:[...l,gid]});
+    }
+    show('v-home');
+  }catch(e){say('#gerr','No se pudo crear el grupo. Prueba de nuevo.')}
+};
 if('Notification' in window&&Notification.permission==='default')$('#notif').hidden=false;
 $('#notif').onclick=async()=>{try{const r=await Notification.requestPermission();if(r==='denied')$('#notif').textContent='Notificaciones bloqueadas en Ajustes';else $('#notif').hidden=true}catch(e){}};
 $('#copy').onclick=async()=>{
