@@ -28,10 +28,12 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
 .code{font-size:2.2rem;font-weight:800;letter-spacing:.2em;text-align:center;color:#38bdf8;margin:.3rem 0}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}.center{text-align:center}.msgs{height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:.4rem;padding:.2rem}.b{max-width:78%;padding:.55rem .8rem;border-radius:1rem;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}.b.me{align-self:flex-end;background:var(--pri);color:#fff;border-bottom-right-radius:.3rem}.b.th{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:.3rem}.sendbar{display:flex;gap:.5rem;margin-top:.7rem}.sendbar input{flex:1;margin:0}.sendbar .btn{width:auto;margin:0;padding:.8rem 1.1rem}.chead{display:flex;align-items:center;gap:.7rem;margin-bottom:.8rem}.chead b{font-size:1.1rem}.row.tap{cursor:pointer}.bd{margin-left:auto;background:#7dd3fc;color:#0c4a6e;border-radius:999px;min-width:1.7rem;height:1.7rem;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.9rem;padding:0 .45rem;box-sizing:border-box;flex:none}.bd[hidden],#toast[hidden]{display:none}#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + .6rem);left:50%;transform:translateX(-50%);width:calc(100% - 2rem);max-width:420px;background:var(--card);border:1px solid #7dd3fc;border-radius:1rem;padding:.7rem .9rem;z-index:9;cursor:pointer;box-sizing:border-box}#toast b{display:block}label.pick{display:block;text-align:center;cursor:pointer;margin:.6rem 0}
 .fn{font-size:.75rem;font-weight:700;opacity:.8;margin-bottom:.15rem}.pen{background:none;border:0;font-size:1.1rem;cursor:pointer;padding:.2rem .4rem;color:var(--tx)}.ed{display:flex;gap:.4rem;align-items:center;flex:1;min-width:0}.ed input{margin:0;flex:1;min-width:0}.ed .btn{width:auto;margin:0;padding:.55rem .85rem}.chk{width:1.3rem;height:1.3rem;margin:0;flex:none}
+.pic{display:block;max-width:100%;max-height:260px;min-width:120px;min-height:80px;border-radius:.6rem;cursor:pointer;background:rgba(127,127,127,.25)}.b .pic+span{display:block;margin-top:.3rem}#lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10;display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box}#lb[hidden]{display:none}#lb img{max-width:100%;max-height:100%;border-radius:.5rem}
 </style>
 </head>
 <body>
 <div id="toast" hidden></div>
+<div id="lb" hidden></div>
 <div class="v" id="v-menu" hidden>
   <h1>💬 Chat</h1>
   <div class="card">
@@ -91,6 +93,9 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
 <div class="v" id="v-grp" hidden>
   <h1>Nuevo grupo</h1>
   <div class="card">
+    <div id="gprev" style="display:flex;justify-content:center;cursor:pointer"><div class="av big">📷</div></div>
+    <p class="mut center">Foto del grupo (opcional)</p>
+    <input type="file" id="gpic" accept="image/*" class="vh">
     <input type="text" id="gn" placeholder="Nombre del grupo" maxlength="24" autocomplete="off">
     <p class="mut">Elige a quién añadir:</p>
     <div id="gpick"></div>
@@ -104,7 +109,7 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
   <div class="card">
     <div class="chead"><button class="btn sec" id="ch-back" style="width:auto;margin:0;padding:.5rem .9rem">←</button><div id="ch-head" class="chead" style="margin:0"></div></div>
     <div class="msgs" id="msgs"></div>
-    <div class="sendbar"><input type="text" id="mt" placeholder="Escribe un mensaje" maxlength="500" autocomplete="off"><button class="btn" id="send">Enviar</button></div>
+    <div class="sendbar"><button class="btn sec" id="imgbtn" aria-label="Enviar foto">📷</button><input type="file" id="cimg" accept="image/*" class="vh"><input type="file" id="gph" accept="image/*" class="vh"><input type="text" id="mt" placeholder="Escribe un mensaje" maxlength="500" autocomplete="off"><button class="btn" id="send">Enviar</button></div>
     <div class="err" id="cerr"></div>
   </div>
 </div>
@@ -131,7 +136,7 @@ const db={
   addMsg:(pid,m)=>addDoc(collection(fs,'chats/'+pid+'/msgs'),m),
   update:(p,d)=>updateDoc(doc(fs,p),d)
 };
-let me=null,photo=null,unsub=null,chatUnsub=null,peer=null,msgSubs=[],unread={},names={},grpSubs=[],groups={},friendCodes=[],ugUnsub=null;
+let me=null,photo=null,unsub=null,chatUnsub=null,peer=null,msgSubs=[],unread={},names={},grpSubs=[],groups={},friendCodes=[],ugUnsub=null,gphoto=null;
 const $=s=>document.querySelector(s);
 const show=id=>document.querySelectorAll('.v').forEach(v=>v.hidden=v.id!==id);
 const say=(s,t)=>{$(s).textContent=t||''};
@@ -139,6 +144,10 @@ const okPhoto=p=>typeof p==='string'&&p.startsWith('data:image/jpeg;base64,');
 async function hash(salt,pw){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pw));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function avatar(p,n,big){const d=document.createElement('div');d.className='av'+(big?' big':'');if(okPhoto(p)){const i=document.createElement('img');i.src=p;i.alt='';d.appendChild(i)}else d.textContent=(n||'?').slice(0,1).toUpperCase();return d}
 function resize(f){return new Promise((ok,ko)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const s=160,c=document.createElement('canvas');c.width=c.height=s;const m=Math.min(i.width,i.height);c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,s,s);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};i.onerror=ko;i.src=u})}
+function resizeMax(f,max,q){return new Promise((ok,ko)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q))};i.onerror=ko;i.src=u})}
+const imgCache={};
+async function getImg(id){if(imgCache[id])return imgCache[id];const s=await db.doc('imgs/'+id).get();if(!s.exists)return null;imgCache[id]=s.data().d;return imgCache[id]}
+function openLb(src){const lb=$('#lb');lb.replaceChildren();const i=document.createElement('img');i.src=src;lb.appendChild(i);lb.hidden=false;lb.onclick=()=>{lb.hidden=true}}
 const save=()=>{try{me?localStorage.setItem('chat_me',JSON.stringify(me)):localStorage.removeItem('chat_me')}catch(e){}};
 
 function enter(u){
@@ -235,7 +244,7 @@ function toast(key,text){
 }
 function notify(key,m){
   if(peer&&peer.key===key&&!document.hidden)return;
-  const txt=key.startsWith('g_')&&m.fn?m.fn+': '+m.text:m.text;
+  const raw=m.text||(m.img?'📷 Foto':'');const txt=key.startsWith('g_')&&m.fn?m.fn+': '+raw:raw;
   if(document.hidden){
     try{if('Notification' in window&&Notification.permission==='granted'){new Notification((names[key]||{}).n||'Mensaje nuevo',{body:txt})}}catch(e){}
   }else toast(key,txt);
@@ -273,8 +282,8 @@ function watchGroups(gids){
     const key='g_'+gid;
     grpSubs.push(db.doc('groups/'+gid).onSnapshot(s=>{
       if(!s.exists)return;
-      groups[gid]=s.data();names[key]={n:s.data().name,p:null};
-      if(peer&&peer.key===key){peer.n=s.data().name;drawHead()}
+      groups[gid]=s.data();names[key]={n:s.data().name,p:s.data().photo||null};
+      if(peer&&peer.key===key){peer.n=s.data().name;peer.p=s.data().photo||null;drawHead()}
       drawGroups();
     },()=>{}));
     grpSubs.push(watchRoom(key,gid));
@@ -288,7 +297,7 @@ function drawGroups(){
   box.replaceChildren(...ids.map(gid=>{
     const g=groups[gid];
     const d=document.createElement('div');d.className='row tap';d.onclick=()=>openGroup(gid);
-    d.appendChild(avatar(null,g.name));
+    d.appendChild(avatar(g.photo,g.name));
     const t=document.createElement('div');
     const a=document.createElement('div');a.textContent=g.name;a.style.fontWeight='700';
     const b=document.createElement('div');b.className='mut';b.textContent=(g.members||[]).length+' miembros';
@@ -317,11 +326,14 @@ function drawHead(){
     const pb=document.createElement('button');pb.className='pen';pb.textContent='✏️';pb.setAttribute('aria-label','Cambiar nombre del grupo');
     pb.onclick=()=>editName(nm,peer.n,async v=>{await db.update('groups/'+peer.gid,{name:v})});
     parts.push(pb);
+    const cb=document.createElement('button');cb.className='pen';cb.textContent='📷';cb.setAttribute('aria-label','Cambiar foto del grupo');
+    cb.onclick=()=>$('#gph').click();
+    parts.push(cb);
   }
   $('#ch-head').replaceChildren(...parts);
 }
 function openChat(c,n,p){openRoom({key:c,pid:pidOf(c),n,p,g:false})}
-function openGroup(gid){const g=groups[gid];if(!g)return;openRoom({key:'g_'+gid,pid:gid,n:g.name,p:null,g:true,gid})}
+function openGroup(gid){const g=groups[gid];if(!g)return;openRoom({key:'g_'+gid,pid:gid,n:g.name,p:g.photo||null,g:true,gid})}
 function openRoom(r){
   peer=r;
   show('v-chat');say('#cerr','');
@@ -336,7 +348,14 @@ function openRoom(r){
       const mine=m.from===me.code;
       const b=document.createElement('div');b.className='b '+(mine?'me':'th');
       if(r.g&&!mine){const f=document.createElement('div');f.className='fn';f.textContent=m.fn||('N.º '+m.from);b.appendChild(f)}
-      const t=document.createElement('span');t.textContent=m.text;b.appendChild(t);
+      if(m.img){
+        const im=document.createElement('img');im.className='pic';im.alt='';
+        im.onload=()=>{box.scrollTop=box.scrollHeight};
+        im.onclick=()=>{if(im.src)openLb(im.src)};
+        b.appendChild(im);
+        getImg(m.img).then(src=>{if(okPhoto(src))im.src=src}).catch(()=>{});
+      }
+      if(m.text){const t=document.createElement('span');t.textContent=m.text;b.appendChild(t)}
       return b;
     }));
     box.scrollTop=box.scrollHeight;
@@ -352,7 +371,7 @@ async function sendMsg(){
 $('#send').onclick=sendMsg;
 $('#me-pen').onclick=()=>editName($('#me-name'),me.name,async v=>{await db.update('profiles/'+me.code,{name:v});me.name=v;save();$('#me-name').textContent=v});
 $('#newgrp').onclick=()=>{
-  $('#gn').value='';say('#gerr','');
+  $('#gn').value='';say('#gerr','');gphoto=null;$('#gprev').replaceChildren(Object.assign(document.createElement('div'),{className:'av big',textContent:'📷'}));
   const box=$('#gpick');box.replaceChildren();
   const codes=friendCodes.filter(c=>names[c]);
   if(!codes.length){const p=document.createElement('p');p.className='mut';p.textContent='Primero añade algún amigo para poder crear un grupo.';box.appendChild(p)}
@@ -365,6 +384,25 @@ $('#newgrp').onclick=()=>{
   show('v-grp');
 };
 $('#gback').onclick=()=>show('v-home');
+$('#gprev').onclick=()=>$('#gpic').click();
+$('#gpic').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{gphoto=await resize(f);$('#gprev').replaceChildren(avatar(gphoto,'',true));say('#gerr','')}catch(x){gphoto=null;say('#gerr','No pude leer esa foto. Prueba con otra.')}};
+$('#gph').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!peer||!peer.g)return;try{const p=await resize(f);await db.update('groups/'+peer.gid,{photo:p})}catch(x){say('#cerr','No se pudo cambiar la foto del grupo.')}};
+$('#imgbtn').onclick=()=>{if(peer)$('#cimg').click()};
+$('#cimg').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';
+  if(!f||!peer)return;
+  const pid=peer.pid;
+  say('#cerr','Enviando foto...');
+  try{
+    let d=await resizeMax(f,800,.7);
+    if(d.length>900000)d=await resizeMax(f,600,.5);
+    const id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    await db.doc('imgs/'+id).set({d});
+    imgCache[id]=d;
+    await db.addMsg(pid,{from:me.code,fn:me.name,text:'',img:id,ts:Date.now()});
+    say('#cerr','');
+  }catch(x){say('#cerr','No se pudo enviar la foto. Prueba con otra.')}
+};
 $('#gcreate').onclick=async()=>{
   const name=$('#gn').value.trim();
   const sel=[...document.querySelectorAll('#gpick input:checked')].map(i=>i.value);
@@ -373,7 +411,7 @@ $('#gcreate').onclick=async()=>{
   try{
     const gid='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     const members=[me.code,...sel];
-    await db.doc('groups/'+gid).set({name,members,owner:me.code,ts:Date.now()});
+    await db.doc('groups/'+gid).set({name,members,owner:me.code,ts:Date.now(),photo:gphoto||null});
     for(const c of members){
       const s=await db.doc('usergroups/'+c).get();
       const l=s.exists?(s.data().list||[]):[];
