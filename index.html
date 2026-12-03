@@ -28,6 +28,7 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
 .code{font-size:2.2rem;font-weight:800;letter-spacing:.2em;text-align:center;color:#38bdf8;margin:.3rem 0}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}.center{text-align:center}.msgs{height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:.4rem;padding:.2rem}.b{max-width:78%;padding:.55rem .8rem;border-radius:1rem;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}.b.me{align-self:flex-end;background:var(--pri);color:#fff;border-bottom-right-radius:.3rem}.b.th{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:.3rem}.sendbar{display:flex;gap:.5rem;margin-top:.7rem}.sendbar input{flex:1;margin:0}.sendbar .btn{width:auto;margin:0;padding:.8rem 1.1rem}.chead{display:flex;align-items:center;gap:.7rem;margin-bottom:.8rem}.chead b{font-size:1.1rem}.row.tap{cursor:pointer}.bd{margin-left:auto;background:#7dd3fc;color:#0c4a6e;border-radius:999px;min-width:1.7rem;height:1.7rem;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.9rem;padding:0 .45rem;box-sizing:border-box;flex:none}.bd[hidden],#toast[hidden]{display:none}#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + .6rem);left:50%;transform:translateX(-50%);width:calc(100% - 2rem);max-width:420px;background:var(--card);border:1px solid #7dd3fc;border-radius:1rem;padding:.7rem .9rem;z-index:9;cursor:pointer;box-sizing:border-box}#toast b{display:block}label.pick{display:block;text-align:center;cursor:pointer;margin:.6rem 0}
 .fn{font-size:.75rem;font-weight:700;opacity:.8;margin-bottom:.15rem}.pen{background:none;border:0;font-size:1.1rem;cursor:pointer;padding:.2rem .4rem;color:var(--tx)}.ed{display:flex;gap:.4rem;align-items:center;flex:1;min-width:0}.ed input{margin:0;flex:1;min-width:0}.ed .btn{width:auto;margin:0;padding:.55rem .85rem}.chk{width:1.3rem;height:1.3rem;margin:0;flex:none}
+.sq{background:none;border:1px solid var(--line);border-radius:.5rem;padding:.3rem .5rem;font-size:1.05rem;cursor:pointer;color:var(--tx)}.sq.on{background:rgba(125,211,252,.25);border-color:#7dd3fc}#ch-head{flex:1;min-width:0}.chead b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chead .av{width:40px;height:40px;font-size:1.1rem}
 .pic{display:block;max-width:100%;max-height:260px;min-width:120px;min-height:80px;border-radius:.6rem;cursor:pointer;background:rgba(127,127,127,.25)}.b .pic+span{display:block;margin-top:.3rem}#lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10;display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box}#lb[hidden]{display:none}#lb img{max-width:100%;max-height:100%;border-radius:.5rem}
 </style>
 </head>
@@ -86,7 +87,9 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
     <button class="btn" id="add">Añadir</button>
   </div>
   <div class="card"><h2>Grupos</h2><div id="groups"><p class="mut">Aún no tienes grupos.</p></div><button class="btn" id="newgrp">+ Crear grupo</button></div>
+  <div class="card"><h2>📌 Fijados</h2><div id="pins"><p class="mut">Nada fijado todavía. Fija un chat con 📌.</p></div></div>
   <div class="card"><h2>Mis amigos</h2><div id="friends"><p class="mut">Aún no tienes amigos añadidos.</p></div></div>
+  <div class="card"><h2>🗄️ Archivados</h2><div id="arch"><p class="mut">Nada archivado.</p></div></div>
   <button class="btn sec" id="logout">Cerrar sesión</button>
 </div>
 
@@ -117,7 +120,7 @@ input[type=text],input[type=password],input[type=tel]{width:100%;box-sizing:bord
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getFirestore,doc,getDoc,setDoc,onSnapshot,collection,query,orderBy,limit,addDoc,updateDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-  const VER=9;
+const VER=10;
 (async()=>{try{const r=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const VER=(\d+);/);const v=m?+m[1]:0;if(v>VER&&sessionStorage.getItem('upd')!==String(v)){sessionStorage.setItem('upd',String(v));location.replace(location.pathname+'?v='+v+'-'+Date.now())}}catch(e){}})();
 const fs=getFirestore(initializeApp({
   apiKey: "AIzaSyDpdr5LAmfm6KkG-O85-pgTDtWgOuxmUgA",
@@ -138,7 +141,7 @@ const db={
   addMsg:(pid,m)=>addDoc(collection(fs,'chats/'+pid+'/msgs'),m),
   update:(p,d)=>updateDoc(doc(fs,p),d)
 };
-let me=null,photo=null,unsub=null,chatUnsub=null,peer=null,msgSubs=[],unread={},names={},grpSubs=[],groups={},friendCodes=[],ugUnsub=null,gphoto=null;
+let me=null,photo=null,unsub=null,chatUnsub=null,peer=null,msgSubs=[],unread={},names={},grpSubs=[],groups={},friendCodes=[],ugUnsub=null,gphoto=null,prefs={pins:[],arch:[]},prefUnsub=null;
 const $=s=>document.querySelector(s);
 const show=id=>document.querySelectorAll('.v').forEach(v=>v.hidden=v.id!==id);
 const say=(s,t)=>{$(s).textContent=t||''};
@@ -160,15 +163,15 @@ function enter(u){
   if(db)unsub=db.doc('friends/'+u.code).onSnapshot(s=>renderFriends(s.exists?(s.data().list||[]):[]),()=>{});
   if(ugUnsub)ugUnsub();
   if(db)ugUnsub=db.doc('usergroups/'+u.code).onSnapshot(s=>watchGroups(s.exists?(s.data().list||[]):[]),()=>{});
+  if(prefUnsub)prefUnsub();
+  if(db)prefUnsub=db.doc('prefs/'+u.code).onSnapshot(s=>{const d=s.exists?s.data():{};prefs={pins:d.pins||[],arch:d.arch||[]};drawLists();if(peer)drawHead()},()=>{});
 }
 async function renderFriends(list){
-  const box=$('#friends');
-  if(!list.length){box.innerHTML='';const p=document.createElement('p');p.className='mut';p.textContent='Aún no tienes amigos añadidos.';box.appendChild(p);friendCodes=[];watchAll([]);return}
+  if(!list.length){friendCodes=[];watchAll([]);drawLists();return}
   const rows=await Promise.all(list.map(async c=>{try{const s=await db.doc('profiles/'+c).get();return s.exists?{c,n:s.data().name,p:s.data().photo}:null}catch(e){return null}}));
   const ok=rows.filter(Boolean);
   ok.forEach(r=>{names[r.c]={n:r.n,p:r.p}});friendCodes=ok.map(r=>r.c);
-  box.replaceChildren(...ok.map(r=>{const d=document.createElement('div');d.className='row tap';d.onclick=()=>{const x=names[r.c]||r;openChat(r.c,x.n,x.p)};d.appendChild(avatar(r.p,r.n));const t=document.createElement('div');const a=document.createElement('div');a.className='nm';a.dataset.c=r.c;a.textContent=r.n;a.style.fontWeight='700';const b=document.createElement('div');b.className='mut';b.textContent='N.º '+r.c;t.append(a,b);d.appendChild(t);const bd=document.createElement('span');bd.className='bd';bd.dataset.c=r.c;bd.hidden=true;d.appendChild(bd);return d}));
-  watchAll(ok.map(r=>r.c));paintBadges();
+  drawLists();watchAll(ok.map(r=>r.c));
 }
 
 $('#go-reg').onclick=()=>show('v-reg');
@@ -217,7 +220,7 @@ $('#add').onclick=async()=>{
   }catch(e){say('#ferr','No se pudo añadir. Prueba de nuevo.')}
 };
 
-$('#logout').onclick=()=>{if(unsub)unsub();unsub=null;if(chatUnsub)chatUnsub();chatUnsub=null;msgSubs.forEach(u=>u());msgSubs=[];grpSubs.forEach(u=>u());grpSubs=[];if(ugUnsub)ugUnsub();ugUnsub=null;groups={};unread={};document.title='Chat';me=null;save();show('v-menu')};
+$('#logout').onclick=()=>{if(unsub)unsub();unsub=null;if(chatUnsub)chatUnsub();chatUnsub=null;msgSubs.forEach(u=>u());msgSubs=[];grpSubs.forEach(u=>u());grpSubs=[];if(ugUnsub)ugUnsub();ugUnsub=null;groups={};unread={};prefs={pins:[],arch:[]};if(prefUnsub)prefUnsub();prefUnsub=null;document.title='Chat';me=null;save();show('v-menu')};
 
 const pidOf=c=>[me.code,c].sort().join('_');
 const lrKey=pid=>'lr_'+me.code+'_'+pid;
@@ -292,22 +295,62 @@ function watchGroups(gids){
   });
   drawGroups();
 }
-function drawGroups(){
-  const box=$('#groups');
-  const ids=Object.keys(groups).sort((a,b)=>(groups[b].ts||0)-(groups[a].ts||0));
-  if(!ids.length){const p=document.createElement('p');p.className='mut';p.textContent='Aún no tienes grupos.';box.replaceChildren(p);return}
-  box.replaceChildren(...ids.map(gid=>{
-    const g=groups[gid];
-    const d=document.createElement('div');d.className='row tap';d.onclick=()=>openGroup(gid);
-    d.appendChild(avatar(g.photo,g.name));
-    const t=document.createElement('div');
-    const a=document.createElement('div');a.textContent=g.name;a.style.fontWeight='700';
-    const b=document.createElement('div');b.className='mut';b.textContent=(g.members||[]).length+' miembros';
-    t.append(a,b);d.appendChild(t);
-    const bd=document.createElement('span');bd.className='bd';bd.dataset.c='g_'+gid;bd.hidden=true;d.appendChild(bd);
-    return d;
-  }));
+function drawGroups(){drawLists()}
+function rowFor(key){
+  const isG=key.startsWith('g_');
+  const d=document.createElement('div');d.className='row tap';
+  const t=document.createElement('div');
+  const a=document.createElement('div');a.style.fontWeight='700';
+  const b=document.createElement('div');b.className='mut';
+  if(isG){
+    const id=key.slice(2),x=groups[id];
+    d.onclick=()=>openGroup(id);d.appendChild(avatar(x.photo,x.name));
+    a.textContent=x.name;b.textContent=(x.members||[]).length+' miembros';
+  }else{
+    const x=names[key];
+    d.onclick=()=>{const y=names[key]||x;openChat(key,y.n,y.p)};d.appendChild(avatar(x.p,x.n));
+    a.className='nm';a.dataset.c=key;a.textContent=x.n;b.textContent='N.º '+key;
+    a.style.fontWeight='700';
+  }
+  t.append(a,b);d.appendChild(t);
+  const bd=document.createElement('span');bd.className='bd';bd.dataset.c=key;bd.hidden=true;d.appendChild(bd);
+  return d;
+}
+const keyExists=k=>k.startsWith('g_')?!!groups[k.slice(2)]:(friendCodes.includes(k)&&!!names[k]);
+function fillBox(sel,keys,empty){
+  const box=$(sel);
+  if(!keys.length){const p=document.createElement('p');p.className='mut';p.textContent=empty;box.replaceChildren(p)}
+  else box.replaceChildren(...keys.map(rowFor));
+}
+function drawLists(){
+  const arch=prefs.arch.filter(keyExists);
+  const pins=prefs.pins.filter(keyExists).filter(k=>!arch.includes(k));
+  const used=new Set([...pins,...arch]);
+  const gk=Object.keys(groups).sort((a,b)=>(groups[b].ts||0)-(groups[a].ts||0)).map(id=>'g_'+id).filter(k=>!used.has(k));
+  const fk=friendCodes.filter(c=>names[c]&&!used.has(c));
+  fillBox('#pins',pins,'Nada fijado todavía. Fija un chat con 📌.');
+  fillBox('#groups',gk,Object.keys(groups).length?'No hay más grupos.':'Aún no tienes grupos.');
+  fillBox('#friends',fk,friendCodes.length?'No hay más amigos.':'Aún no tienes amigos añadidos.');
+  fillBox('#arch',arch,'Nada archivado.');
   paintBadges();
+}
+async function savePrefs(){
+  try{await db.doc('prefs/'+me.code).set({pins:prefs.pins,arch:prefs.arch})}
+  catch(e){say('#cerr','No se pudo guardar el cambio.')}
+}
+function togglePin(key){
+  if(prefs.pins.includes(key))prefs.pins=prefs.pins.filter(k=>k!==key);
+  else{prefs.pins=[...prefs.pins,key];prefs.arch=prefs.arch.filter(k=>k!==key)}
+  drawLists();if(peer)drawHead();savePrefs();
+}
+function toggleArch(key){
+  if(prefs.arch.includes(key)){
+    prefs.arch=prefs.arch.filter(k=>k!==key);drawLists();if(peer)drawHead();
+  }else{
+    prefs.arch=[...prefs.arch,key];prefs.pins=prefs.pins.filter(k=>k!==key);
+    if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;show('v-home');drawLists();
+  }
+  savePrefs();
 }
 function editName(el,cur,save){
   if(!el.isConnected)return;
@@ -332,6 +375,11 @@ function drawHead(){
     cb.onclick=()=>$('#gph').click();
     parts.push(cb);
   }
+  const act=document.createElement('span');act.style.cssText='margin-left:auto;display:flex;gap:.4rem;flex:none';
+  const pinned=prefs.pins.includes(peer.key),arch=prefs.arch.includes(peer.key);
+  const pn=document.createElement('button');pn.className='sq'+(pinned?' on':'');pn.textContent='📌';pn.setAttribute('aria-label',pinned?'Quitar de fijados':'Fijar');pn.onclick=()=>togglePin(peer.key);
+  const ar=document.createElement('button');ar.className='sq'+(arch?' on':'');ar.textContent='🗄️';ar.setAttribute('aria-label',arch?'Sacar de archivados':'Archivar');ar.onclick=()=>toggleArch(peer.key);
+  act.append(pn,ar);parts.push(act);
   $('#ch-head').replaceChildren(...parts);
 }
 function openChat(c,n,p){openRoom({key:c,pid:pidOf(c),n,p,g:false})}
