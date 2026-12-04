@@ -42,7 +42,7 @@ textarea#board-in,textarea#fb-in{width:100%;box-sizing:border-box;min-height:6re
 <div id="toast" hidden></div>
 <div id="lb" hidden></div>
 <div id="sheet" hidden><div class="sh"><div id="sh-t"></div><div id="sh-b"></div><button class="btn sec" id="sh-x">Cerrar</button></div></div>
-<div id="rail" hidden><button class="rb" id="rl-home" aria-label="Inicio"></button><button class="rb" id="rl-art" aria-label="Mural">🖌️</button></div>
+<div id="rail" hidden><button class="rb" id="rl-home" aria-label="Inicio"></button><button class="rb" id="rl-chat" aria-label="Chats">💬</button><button class="rb" id="rl-art" aria-label="Mural">🖌️</button></div>
 <div class="v" id="v-menu" hidden>
   <h1>💬 Chat</h1>
   <div class="card">
@@ -91,6 +91,14 @@ textarea#board-in,textarea#fb-in{width:100%;box-sizing:border-box;min-height:6re
   <div class="card"><h2>📢 Tablón</h2><div id="board-txt" class="mut">Todavía no hay nada en el tablón.</div>
     <div id="board-ed" hidden><textarea id="board-in" maxlength="1000" placeholder="Escribe aquí para todos…"></textarea><button class="btn" id="board-save">Publicar</button></div>
     <button class="btn sec" id="board-claim" hidden>👑 Soy el creador: reclamar el tablón</button><div class="err" id="board-err"></div></div>
+  <div class="card"><h2>💬 Comentarios sobre la app</h2><p class="mut" style="margin-top:0">¿Una idea o un fallo? Cuéntaselo al creador.</p>
+    <textarea id="fb-in" maxlength="500" placeholder="Escribe tu comentario…"></textarea><button class="btn" id="fb-send">Enviar comentario</button><div class="mut" id="fb-msg"></div>
+    <div id="fb-box" hidden><h2 style="margin-top:1rem">Comentarios recibidos</h2><div id="fb-list"></div></div></div>
+  <button class="btn sec" id="logout">Cerrar sesión</button>
+</div>
+
+<div class="v" id="v-chats" hidden>
+  <h1>💬 Chats</h1>
   <div class="card">
     <h2>Añadir amigo</h2>
     <input type="tel" id="fc" placeholder="Su número de 6 cifras" maxlength="6" inputmode="numeric" autocomplete="off">
@@ -101,10 +109,6 @@ textarea#board-in,textarea#fb-in{width:100%;box-sizing:border-box;min-height:6re
   <div class="card"><h2>📌 Fijados</h2><div id="pins"><p class="mut">Nada fijado todavía. Fija un chat con 📌.</p></div></div>
   <div class="card"><h2>Mis amigos</h2><div id="friends"><p class="mut">Aún no tienes amigos añadidos.</p></div></div>
   <div class="card"><h2>🗄️ Archivados</h2><div id="arch"><p class="mut">Nada archivado.</p></div></div>
-  <div class="card"><h2>💬 Comentarios sobre la app</h2><p class="mut" style="margin-top:0">¿Una idea o un fallo? Cuéntaselo al creador.</p>
-    <textarea id="fb-in" maxlength="500" placeholder="Escribe tu comentario…"></textarea><button class="btn" id="fb-send">Enviar comentario</button><div class="mut" id="fb-msg"></div>
-    <div id="fb-box" hidden><h2 style="margin-top:1rem">Comentarios recibidos</h2><div id="fb-list"></div></div></div>
-  <button class="btn sec" id="logout">Cerrar sesión</button>
 </div>
 
 <div class="v" id="v-grp" hidden>
@@ -152,7 +156,7 @@ textarea#board-in,textarea#fb-in{width:100%;box-sizing:border-box;min-height:6re
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getFirestore,doc,getDoc,setDoc,onSnapshot,collection,query,orderBy,limit,addDoc,updateDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const VER=14;
+const VER=15;
 (async()=>{try{const r=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const VER=(\d+);/);const v=m?+m[1]:0;if(v>VER&&sessionStorage.getItem('upd')!==String(v)){sessionStorage.setItem('upd',String(v));location.replace(location.pathname+'?v='+v+'-'+Date.now())}}catch(e){}})();
 const fs=getFirestore(initializeApp({
   apiKey: "AIzaSyDpdr5LAmfm6KkG-O85-pgTDtWgOuxmUgA",
@@ -182,7 +186,7 @@ const show=id=>{
   document.querySelectorAll('.v').forEach(v=>v.hidden=v.id!==id);
   const inn=!['v-menu','v-reg','v-login'].includes(id);
   $('#rail').hidden=!inn;document.body.classList.toggle('rail',inn);
-  $('#rl-home').classList.toggle('on',id!=='v-mural');$('#rl-art').classList.toggle('on',id==='v-mural');
+  $('#rl-home').classList.toggle('on',id==='v-home');$('#rl-chat').classList.toggle('on',['v-chats','v-chat','v-grp','v-mng'].includes(id));$('#rl-art').classList.toggle('on',id==='v-mural');
   if(id==='v-mural')muralOpen();
 };
 const say=(s,t)=>{$(s).textContent=t||''};
@@ -196,8 +200,8 @@ async function getImg(id){if(imgCache[id])return imgCache[id];const s=await db.d
 function openLb(src){const lb=$('#lb');lb.replaceChildren();const i=document.createElement('img');i.src=src;lb.appendChild(i);lb.hidden=false;lb.onclick=()=>{lb.hidden=true}}
 const save=()=>{try{me?localStorage.setItem('chat_me',JSON.stringify(me)):localStorage.removeItem('chat_me')}catch(e){}};
 
-function enter(u){
-  me=u;save();show('v-home');
+function enter(u,first){
+  me=u;save();show(first?'v-home':'v-chats');
   $('#me-av').replaceChildren(avatar(u.photo,u.name,true));
   $('#me-name').textContent=u.name;$('#me-code').textContent=u.code;
   $('#rl-home').replaceChildren(avatar(u.photo,u.name));
@@ -235,7 +239,7 @@ $('#reg').onclick=async()=>{
     if(!code)return say('#rerr','Inténtalo otra vez.');
     const salt=[...crypto.getRandomValues(new Uint32Array(2))].join('-');
     await db.doc('profiles/'+code).set({name,photo,salt,hash:await hash(salt,pw)});
-    enter({code,name,photo});
+    enter({code,name,photo},true);
   }catch(e){say('#rerr','No se pudo registrar. Prueba de nuevo.')}
 };
 
@@ -327,8 +331,8 @@ function watchGroups(gids){
   grpSubs.forEach(u=>u());grpSubs=[];
   Object.keys(groups).forEach(k=>{if(!gids.includes(k))delete groups[k]});
   Object.keys(unread).forEach(k=>{if(k.startsWith('g_')&&!gids.includes(k.slice(2)))delete unread[k]});
-  if(peer&&peer.g&&!gids.includes(peer.gid)){if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;show('v-home')}
-  if(mngGid&&!gids.includes(mngGid)){mngGid=null;show('v-home')}
+  if(peer&&peer.g&&!gids.includes(peer.gid)){if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;show('v-chats')}
+  if(mngGid&&!gids.includes(mngGid)){mngGid=null;show('v-chats')}
   gids.forEach(gid=>{
     const key='g_'+gid;
     grpSubs.push(db.doc('groups/'+gid).onSnapshot(s=>{
@@ -422,7 +426,7 @@ async function drawMng(){
   if(!cand.length){const p=document.createElement('p');p.className='mut';p.textContent='No tienes más amigos para añadir.';$('#mng-a').replaceChildren(p)}
   else $('#mng-a').replaceChildren(...cand.map(c=>mrow(names[c],names[c].n,'Añadir',()=>addToGroup(gid,c))));
 }
-$('#mng-back').onclick=()=>{mngGid=null;show('v-home')};
+$('#mng-back').onclick=()=>{mngGid=null;show('v-chats')};
 function drawBoard(){
   if(!me)return;
   const own=board.owner===me.code;
@@ -515,7 +519,7 @@ function toggleArch(key){
     prefs.arch=prefs.arch.filter(k=>k!==key);drawLists();if(peer)drawHead();
   }else{
     prefs.arch=[...prefs.arch,key];prefs.pins=prefs.pins.filter(k=>k!==key);
-    if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;show('v-home');drawLists();
+    if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;show('v-chats');drawLists();
   }
   savePrefs();
 }
@@ -600,7 +604,7 @@ $('#newgrp').onclick=()=>{
   });
   show('v-grp');
 };
-$('#gback').onclick=()=>show('v-home');
+$('#gback').onclick=()=>show('v-chats');
 $('#gprev').onclick=()=>$('#gpic').click();
 $('#gpic').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{gphoto=await resize(f);$('#gprev').replaceChildren(avatar(gphoto,'',true));say('#gerr','')}catch(x){gphoto=null;say('#gerr','No pude leer esa foto. Prueba con otra.')}};
 $('#gph').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!peer||!peer.g)return;try{const p=await resize(f);await db.update('groups/'+peer.gid,{photo:p})}catch(x){say('#cerr','No se pudo cambiar la foto del grupo.')}};
@@ -634,7 +638,7 @@ $('#gcreate').onclick=async()=>{
       const l=s.exists?(s.data().list||[]):[];
       if(!l.includes(gid))await db.doc('usergroups/'+c).set({list:[...l,gid]});
     }
-    show('v-home');
+    show('v-chats');
   }catch(e){say('#gerr','No se pudo crear el grupo. Prueba de nuevo.')}
 };
 if('Notification' in window&&Notification.permission==='default')$('#notif').hidden=false;
@@ -648,7 +652,7 @@ $('#copy').onclick=async()=>{
   setTimeout(()=>{b.textContent='Copiar número'},2000);
 };
 $('#mt').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sendMsg()}};
-$('#ch-back').onclick=()=>{if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;show('v-home')};
+$('#ch-back').onclick=()=>{if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;show('v-chats')};
 
 const cv=$('#cv'),ctx=cv.getContext('2d');
 const COLS=['#111827','#ef4444','#f97316','#eab308','#22c55e','#3b82f6','#a855f7','#ffffff'],SZ=[3,8,18];
@@ -722,6 +726,7 @@ cv.addEventListener('pointercancel',endDraw);
   t.appendChild(u);
 })();
 $('#rl-home').onclick=()=>{if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;mngGid=null;show('v-home')};
+$('#rl-chat').onclick=()=>{if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;mngGid=null;show('v-chats')};
 $('#rl-art').onclick=()=>{if(chatUnsub)chatUnsub();chatUnsub=null;peer=null;mngGid=null;show('v-mural')};
 
 show('v-menu');
